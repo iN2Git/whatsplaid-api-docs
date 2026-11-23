@@ -1,11 +1,12 @@
 openapi: 3.0.3
 info:
   title: Whatsplaid Storefront Widget
-  version: 1.1.0
+  version: 1.1.1
   description: |
     Configuration for the Whatsplaid NubeSDK storefront widget.
     Version 1.1.0 adds iconBackground, iconColor and size to the existing widget configuration.
     Appearance defaults apply when a store has no saved customization.
+    Version 1.1.1 validates store_id before initialization and reduces configuration lookup overhead without changing successful responses.
 servers:
   - url: https://admin.whatsplaid.com
 paths:
@@ -29,7 +30,7 @@ paths:
                   - $ref: '#/components/schemas/DisabledWidget'
                   - $ref: '#/components/schemas/EnabledWidget'
         '400':
-          description: Missing or empty store_id
+          description: Missing, empty or non-string store_id
           content:
             application/json:
               schema:
