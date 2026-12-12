@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Whatsplaid API
-  version: 1.6.4
+  version: 1.6.5
   description: |
     Public Whatsplaid API for actions and external system integrations with the platform.
 
@@ -69,13 +69,12 @@ info:
     ## Data scope
 
     Each Bearer token identifies a single company, the one returned as `company_id` by `/store`.
-    No parameter selects another company. Contacts and tickets are restricted to that company.
-    Conversations and messages depend on its current WhatsApp connection:
+    Contacts, tickets, conversations, and messages are restricted to that company, and no parameter
+    selects another one. Companies that use phone numbers from the same WhatsApp Business Account
+    (WABA) do not have access to each other's conversations.
 
-    - Official WhatsApp connection: restricted to the WhatsApp Business Account (WABA) connected to
-      the company. History from a previous WABA or a QR code connection is not returned. When the
-      WABA contains more than one phone number, results are not separated by number.
-    - Other connections: restricted to the company.
+    With an official WhatsApp connection, conversations and messages are also limited to the WABA
+    currently connected. History from a previous WABA or a QR code connection is not returned.
 
     ## WhatsApp channel
 
@@ -807,8 +806,8 @@ paths:
       description: |
         Requires phone or date_from to avoid broad exports. Returns only functional conversations
         containing at least one inbound message from the contact. Failed outbound sends and internal
-        technical records do not create or reorder conversations. Official WhatsApp connections are
-        restricted to the WhatsApp Business Account (WABA) connected to the company; see "Data scope".
+        technical records do not create or reorder conversations. Results are restricted to the
+        authenticated company and its current WhatsApp connection; see "Data scope".
         When both filters are sent, phone takes precedence and date_from is ignored. With date_from,
         messages_count and last_message_at consider only messages at or after that date.
         Filtering by channel or connected WhatsApp number is not available.
