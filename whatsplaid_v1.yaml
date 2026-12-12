@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Whatsplaid API
-  version: 1.6.3
+  version: 1.6.4
   description: |
     Public Whatsplaid API for actions and external system integrations with the platform.
 
@@ -51,6 +51,39 @@ info:
     if the saved cart changes during the request. Missing delivery dates are not inferred.
     This public Storefront request does not use the Admin access token or create a provider cart
     or order. It does not add a public Whatsplaid shipping endpoint or enable Admin cart quotation.
+
+    ## Dates and time zone
+
+    Dates returned by contacts, conversations, messages, tickets, and the response window use the
+    format `YYYY-MM-DD HH:mm:ss`, without a time zone indicator. They are always expressed in the
+    `America/Sao_Paulo` time zone (currently UTC-03:00, without daylight saving time), regardless
+    of the company's country or language. Example: `2026-12-12 18:45:00` corresponds to
+    `2026-12-12T21:45:00Z`. Prefer the IANA time zone name to a fixed offset when converting.
+
+    The `date_from` filter is interpreted in the same time zone. Send `YYYY-MM-DD HH:mm:ss`
+    (URL-encoded) or `YYYY-MM-DD`, which means midnight. Convert the value to `America/Sao_Paulo`
+    before sending it; the `Z` suffix and offsets such as `-03:00` are not supported.
+
+    Outgoing webhooks are different: their dates are ISO 8601 in UTC with an explicit offset.
+
+    ## Data scope
+
+    Each Bearer token identifies a single company, the one returned as `company_id` by `/store`.
+    No parameter selects another company. Contacts and tickets are restricted to that company.
+    Conversations and messages depend on its current WhatsApp connection:
+
+    - Official WhatsApp connection: restricted to the WhatsApp Business Account (WABA) connected to
+      the company. History from a previous WABA or a QR code connection is not returned. When the
+      WABA contains more than one phone number, results are not separated by number.
+    - Other connections: restricted to the company.
+
+    ## WhatsApp channel
+
+    Each company has one active WhatsApp connection. There is currently no parameter, response field,
+    or endpoint to identify or filter conversations by channel or connected WhatsApp number. The
+    `phone` and `conversation_id` fields always refer to the contact, not to the company's number.
+
+    ## Availability
 
     Resource endpoints return HTTP 403 with `code: capability_unavailable` when the account's
     plan, modules, configuration, WhatsApp connection, or ecommerce integration does not permit
@@ -539,11 +572,7 @@ paths:
         in: query
         schema:
           type: string
-      - name: date_from
-        in: query
-        schema:
-          type: string
-          format: date-time
+      - "$ref": "#/components/parameters/DateFrom"
       - name: exclude_api_origin
         in: query
         description: When true, excludes contacts marked as originating from or already processed by an iPaaS/API flow. Intended for polling triggers that must not emit their own writes.
@@ -778,19 +807,18 @@ paths:
       description: |
         Requires phone or date_from to avoid broad exports. Returns only functional conversations
         containing at least one inbound message from the contact. Failed outbound sends and internal
-        technical records do not create or reorder conversations. Official WhatsApp accounts are
-        isolated by their WABA phone number ID.
+        technical records do not create or reorder conversations. Official WhatsApp connections are
+        restricted to the WhatsApp Business Account (WABA) connected to the company; see "Data scope".
+        When both filters are sent, phone takes precedence and date_from is ignored. With date_from,
+        messages_count and last_message_at consider only messages at or after that date.
+        Filtering by channel or connected WhatsApp number is not available.
         Each item includes whether the automatic assistant is currently active for that conversation.
       parameters:
       - name: phone
         in: query
         schema:
           type: string
-      - name: date_from
-        in: query
-        schema:
-          type: string
-          format: date-time
+      - "$ref": "#/components/parameters/DateFrom"
       - name: limit
         in: query
         schema:
@@ -828,6 +856,7 @@ paths:
       description: |
         Returns functional inbound messages and replies for a conversation already initiated by
         the contact. Delivery failures may remain in the history for operational diagnosis.
+        Messages are ordered from newest to oldest. Dates use the `America/Sao_Paulo` time zone.
       parameters:
       - name: conversationId
         in: path
@@ -991,9 +1020,7 @@ paths:
       - name: phone
         in: query
         schema: {type: string}
-      - name: date_from
-        in: query
-        schema: {type: string, format: date-time}
+      - {$ref: '#/components/parameters/DateFrom'}
       - name: limit
         in: query
         schema: {type: integer, maximum: 100, default: 50}
@@ -1068,6 +1095,17 @@ components:
       scheme: bearer
       bearerFormat: API token
   parameters:
+    DateFrom:
+      name: date_from
+      in: query
+      description: |
+        Returns records dated at or after this value, interpreted in the `America/Sao_Paulo` time zone.
+        Accepts `YYYY-MM-DD HH:mm:ss` (URL-encoded) or `YYYY-MM-DD`, which means midnight.
+        The `Z` suffix and time zone offsets are not supported.
+        Example: `2026-12-12 00:00:00`.
+      schema:
+        type: string
+        pattern: '^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$'
     Phone:
       name: phone
       in: path
@@ -1367,6 +1405,8 @@ components:
           type: boolean
         created_at:
           type: string
+          description: Creation date, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone.
+          example: '2026-12-12 18:45:00'
         tags:
           type: array
           items:
@@ -1387,6 +1427,8 @@ components:
           type: integer
         last_message_at:
           type: string
+          description: Date of the latest message considered, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone.
+          example: '2026-12-12 18:45:00'
         response_window:
           "$ref": "#/components/schemas/ResponseWindow"
         ai_agent:
@@ -1412,7 +1454,10 @@ components:
         reason: {type: string}
         category: {type: string}
         priority: {type: string}
-        created_at: {type: string, format: date-time}
+        created_at:
+          type: string
+          description: Creation date, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone.
+          example: '2026-12-12 18:45:00'
     ResponseWindow:
       type: object
       required: [open, opened_at, expires_at]
@@ -1421,9 +1466,13 @@ components:
           type: boolean
         opened_at:
           type: string
+          description: Date of the contact's latest message, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone.
+          example: '2026-12-12 18:45:00'
           nullable: true
         expires_at:
           type: string
+          description: End of the 24-hour window, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone.
+          example: '2026-12-13 18:45:00'
           nullable: true
     Message:
       type: object
@@ -1455,9 +1504,17 @@ components:
           type: string
         created_at:
           type: string
+          description: Message date, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone.
+          example: '2026-12-12 18:45:00'
         sent_at:
           type: string
+          description: Sending date of outbound messages, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone. Empty string when not applicable.
+          example: '2026-12-12 18:45:00'
         delivered_at:
           type: string
+          description: Delivery date of outbound messages, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone. Empty string until delivery is confirmed.
+          example: '2026-12-12 18:45:02'
         read_at:
           type: string
+          description: Reading date of outbound messages, format `YYYY-MM-DD HH:mm:ss` in the `America/Sao_Paulo` time zone. Empty string until reading is confirmed.
+          example: '2026-12-12 18:46:10'
