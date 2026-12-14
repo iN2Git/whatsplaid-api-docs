@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Whatsplaid Custom Data Connector
-  version: 1.1.4
+  version: 1.1.5
   description: |
     Contract for connecting any ecommerce platform, ERP, CRM, or custom database to the Whatsplaid assistant.
 
@@ -53,6 +53,9 @@ info:
     candidates, not confirmed manufacturer substitutions. Exact brands and explicit manufacturer
     wording remain protected; complete words such as Class never match Classic. No request fields
     or provider endpoints are added for this recovery.
+    Packaging words (such as kit or combo) and promotion words (such as promotion, offer or discount)
+    are optional preferences: without a strict match, products matching every other term, including
+    quantity, are kept as needs_confirmation with bundle or promotion in unconfirmed_preferences.
     Optional product categories or metadata.categories can supply named category objects with name
     (including localized names) or textual labels. A complete single-word leading category label can
     support classification absent from the title, with regular singular/plural matching, only when

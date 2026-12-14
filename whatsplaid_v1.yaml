@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Whatsplaid API
-  version: 1.6.5
+  version: 1.6.6
   description: |
     Public Whatsplaid API for actions and external system integrations with the platform.
 
@@ -341,6 +341,10 @@ paths:
         wording in the query is not silently relaxed. Wix and Nuvemshop continue searching for exact
         manufacturers before returning ambiguous candidates, whose search_complete is conservatively
         false. Exact product URLs retain their existing identity and manufacturer constraints.
+        Packaging words (such as kit or combo) and promotion words (such as promotion, offer or
+        discount) are optional preferences. Strict matches take precedence; when there are none,
+        products matching every other term, including quantity, are returned as needs_confirmation
+        with bundle or promotion in unconfirmed_preferences. A promotion is never confirmed this way.
         Structured category names can establish a leading classification term absent from the title.
         This conservative recovery accepts only a complete single-word leading category label,
         including regular singular/plural forms, when other query terms remain. Category IDs,
